@@ -1,7 +1,7 @@
 services:
   sillytavern:
     build: ..
-    container_name: sillytavern
+    container_name: silly-tavern
     hostname: sillytavern
     image: ghcr.io/sillytavern/sillytavern:latest
     environment:
@@ -11,10 +11,10 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - "./config:/home/node/app/config"
-      - "./data:/home/node/app/data"
-      - "./plugins:/home/node/app/plugins"
-      - "./extensions:/home/node/app/public/scripts/extensions/third-party"
+      - "../config.yaml:/home/node/app/config.yaml"
+      - "../data:/home/node/app/data"
+      - "../plugins:/home/node/app/plugins"
+      - "../public/scripts/extensions/third-party:/home/node/app/public/scripts/extensions/third-party"
     healthcheck:
       test: ["CMD", "node", "src/healthcheck.js"]
       interval: 30s

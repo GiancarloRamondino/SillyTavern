@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ComfyUI Workflows Reference</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+  :root {
+    --bg: #0d0d0f;
+    --surface: #16161a;
+    --surface2: #1e1e24;
+    --border: #2a2a35;
+    --accent: #7c5cbf;
+    --accent2: #5b8dd9;
+    --accent3: #d95b7c;
+    --flux: #e8a045;
+    --sdxl: #5b8dd9;
+    --il: #5bbf8d;
+    --pony: #d95bbf;
+    --sd15: #8dd95b;
+    --krea: #e84584;
+    --text: #e0e0e8;
+    --muted: #8888aa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+  header { background: linear-gradient(135deg, #1a0a2e 0%, #0d1a2e 50%, #0d0d0f 100%); border-bottom: 1px solid var(--border); padding: 2rem 3rem; }
+  header h1 { font-size: 1.8rem; font-weight: 700; background: linear-gradient(90deg, #a78bfa, #60a5fa); -webkit-background-clip: text; -webkit-text-fill-color: transparent; margin-bottom: 0.3rem; }
+  header p { color: var(--muted); font-size: 0.9rem; }
+  .nav { display: flex; gap: 0.5rem; padding: 1rem 3rem; background: var(--surface); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  .nav a { color: var(--muted); text-decoration: none; font-size: 0.82rem; padding: 0.4rem 0.9rem; border-radius: 20px; border: 1px solid var(--border); transition: all 0.2s; }
+  .nav a:hover { color: var(--text); border-color: var(--accent); background: rgba(124,92,191,0.15); }
+  main { padding: 2rem 3rem; max-width: 1400px; margin: 0 auto; }
+  section { margin-bottom: 3rem; }
+  h2 { font-size: 1.2rem; font-weight: 600; color: #a78bfa; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 0.5rem; }
+  h2::before { content: ''; display: inline-block; width: 3px; height: 1.2rem; background: linear-gradient(180deg, #a78bfa, #60a5fa); border-radius: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  th { background: var(--surface2); color: var(--muted); font-weight: 500; text-align: left; padding: 0.6rem 0.8rem; border-bottom: 2px solid var(--border); white-space: nowrap; }
+  td { padding: 0.5rem 0.8rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:hover td { background: rgba(255,255,255,0.03); }
+  code { background: var(--surface2); color: #a78bfa; padding: 0.15rem 0.45rem; border-radius: 4px; font-family: 'Consolas', monospace; font-size: 0.78rem; }
+  .badge { display: inline-block; padding: 0.2rem 0.6rem; border-radius: 12px; font-size: 0.72rem; font-weight: 600; }
+  .b-flux { background: rgba(232,160,69,0.2); color: var(--flux); border: 1px solid rgba(232,160,69,0.3); }
+  .b-sdxl { background: rgba(91,141,217,0.2); color: var(--sdxl); border: 1px solid rgba(91,141,217,0.3); }
+  .b-il { background: rgba(91,191,141,0.2); color: var(--il); border: 1px solid rgba(91,191,141,0.3); }
+  .b-pony { background: rgba(217,91,191,0.2); color: var(--pony); border: 1px solid rgba(217,91,191,0.3); }
+  .b-sd15 { background: rgba(141,217,91,0.2); color: var(--sd15); border: 1px solid rgba(141,217,91,0.3); }
+  .b-krea { background: rgba(232,69,132,0.2); color: var(--krea); border: 1px solid rgba(232,69,132,0.3); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 1rem; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.2rem; transition: border-color 0.2s; }
+  .card:hover { border-color: var(--accent); }
+  .card h3 { font-size: 0.9rem; font-weight: 600; margin-bottom: 0.8rem; color: #c4b5fd; }
+  .card p { font-size: 0.78rem; color: var(--muted); line-height: 1.7; font-family: 'Consolas', monospace; background: var(--bg); padding: 0.6rem; border-radius: 6px; }
+  .warn { background: rgba(232,160,69,0.1); border: 1px solid rgba(232,160,69,0.3); border-radius: 8px; padding: 0.8rem 1.2rem; font-size: 0.83rem; color: var(--flux); margin-bottom: 1.5rem; }
+  .warn::before { content: '⚠ '; }
+  .cfg-hi { color: #ef4444; font-weight: 700; }
+  .section-header { display: flex; align-items: center; justify-content: space-between; }
+  .count { font-size: 0.75rem; color: var(--muted); background: var(--surface2); padding: 0.2rem 0.7rem; border-radius: 12px; -webkit-text-fill-color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>🎨 ComfyUI Workflows Reference</h1>
+  <p>Guida completa ai workflow SillyTavern — modelli, LoRA e impostazioni ottimali</p>
+</header>
+<nav class="nav">
+  <a href="#settings">⚙ Impostazioni ST</a>
+  <a href="#lora-map">🎭 Mappa LoRA</a>
+  <a href="#prompts">✍ Prompt Tags</a>
+  <a href="#flux">⚡ Flux.1</a>
+  <a href="#jugg">🗡 Juggernaut</a>
+  <a href="#anima">🌸 Anima</a>
+  <a href="#illus">🖼 Illustrious</a>
+  <a href="#krea2">🔥 Krea 2</a>
+  <a href="#other">📦 Altri</a>
+</nav>
+<main>
+
+<section id="settings">
+  <h2><span class="section-header">Impostazioni SillyTavern per Workflow <span class="count">31 workflow</span></span></h2>
+  <table>
+    <tr><th>Workflow</th><th>Arch</th><th>Width×Height</th><th>Steps</th><th>CFG</th><th>Sampler</th><th>Scheduler</th><th>Clip Skip</th></tr>
+    <tr><td><code>Custom.json</code></td><td><span class="badge b-sdxl">Universale</span></td><td>variabile</td><td>25</td><td>7</td><td><code>euler_ancestral</code></td><td><code>normal</code></td><td>1</td></tr>
+    <tr><td><code>Flux_Base.json</code></td><td><span class="badge b-flux">Flux.1</span></td><td>1024×1024</td><td>20</td><td class="cfg-hi">1</td><td><code>euler</code></td><td><code>simple</code></td><td>1</td></tr>
+    <tr><td><code>Flux_RetroAnime.json</code></td><td><span class="badge b-flux">Flux.1</span></td><td>1024×1024</td><td>25</td><td class="cfg-hi">1</td><td><code>euler</code></td><td><code>simple</code></td><td>1</td></tr>
+    <tr><td><code>Flux_DarkFantasy.json</code></td><td><span class="badge b-flux">Flux.1</span></td><td>1024×1024</td><td>25</td><td class="cfg-hi">1</td><td><code>euler</code></td><td><code>simple</code></td><td>1</td></tr>
+    <tr><td><code>Krea2_Base.json</code></td><td><span class="badge b-krea">Krea 2</span></td><td>1024×1024</td><td>8</td><td class="cfg-hi">1</td><td><code>euler_ancestral</code></td><td><code>simple</code></td><td>—</td></tr>
+    <tr><td><code>Animagine_Base.json</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>1024×1024</td><td>28</td><td>6</td><td><code>euler_ancestral</code></td><td><code>sgm_uniform</code></td><td>1</td></tr>
+    <tr><td><code>Animagine_RetroSDXL.json</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>1024×1024</td><td>28</td><td>6</td><td><code>euler_ancestral</code></td><td><code>sgm_uniform</code></td><td>1</td></tr>
+    <tr><td><code>Jugg_Base.json</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>1024×1024</td><td>30</td><td>6</td><td><code>dpmpp_2m</code></td><td><code>karras</code></td><td>1</td></tr>
+    <tr><td><code>Jugg_DarkGothic.json</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>1024×1024</td><td>30</td><td>6</td><td><code>dpmpp_2m</code></td><td><code>karras</code></td><td>1</td></tr>
+    <tr><td><code>Jugg_DarkGhibli.json</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>1024×1024</td><td>30</td><td>6</td><td><code>dpmpp_2m</code></td><td><code>karras</code></td><td>1</td></tr>
+    <tr><td><code>Jugg_70sScifi.json</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>1024×1024</td><td>30</td><td>6</td><td><code>euler_ancestral</code></td><td><code>normal</code></td><td>1</td></tr>
+    <tr><td><code>Jugg_Vampire.json</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>1024×1024</td><td>30</td><td>6</td><td><code>dpmpp_2m</code></td><td><code>karras</code></td><td>1</td></tr>
+    <tr><td><code>Jugg_OpulentDark.json</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>1024×1024</td><td>30</td><td>6</td><td><code>dpmpp_2m</code></td><td><code>karras</code></td><td>1</td></tr>
+    <tr><td><code>Jugg_OctaneRender.json</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>1024×1024</td><td>30</td><td>7</td><td><code>dpmpp_2m</code></td><td><code>karras</code></td><td>1</td></tr>
+    <tr><td><code>Jugg_Fr4z3tt4.json</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>1024×1024</td><td>30</td><td>6</td><td><code>dpmpp_2m</code></td><td><code>karras</code></td><td>1</td></tr>
+    <tr><td><code>Jugg_K3nk3lly.json</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>1024×1024</td><td>30</td><td>6</td><td><code>dpmpp_2m</code></td><td><code>karras</code></td><td>1</td></tr>
+    <tr><td><code>Jugg_GMGStyle.json</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>1024×1024</td><td>30</td><td>6</td><td><code>dpmpp_2m</code></td><td><code>karras</code></td><td>1</td></tr>
+    <tr><td><code>Jugg_DarkFantasy.json</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>1024×1024</td><td>30</td><td>6</td><td><code>dpmpp_2m</code></td><td><code>karras</code></td><td>1</td></tr>
+    <tr><td><code>Anima_Base.json</code></td><td><span class="badge b-il">IllustriousXL</span></td><td>1024×1024</td><td>28</td><td>6</td><td><code>euler_ancestral</code></td><td><code>normal</code></td><td>1</td></tr>
+    <tr><td><code>Anima_SynthNoir.json</code></td><td><span class="badge b-il">IllustriousXL</span></td><td>1024×1024</td><td>28</td><td>6</td><td><code>euler_ancestral</code></td><td><code>normal</code></td><td>1</td></tr>
+    <tr><td><code>Anima_HorrorAnime.json</code></td><td><span class="badge b-il">IllustriousXL</span></td><td>1024×1024</td><td>28</td><td>6</td><td><code>euler_ancestral</code></td><td><code>normal</code></td><td>1</td></tr>
+    <tr><td><code>Anima_CelestialScifi.json</code></td><td><span class="badge b-il">IllustriousXL</span></td><td>1024×1024</td><td>28</td><td>6</td><td><code>euler_ancestral</code></td><td><code>normal</code></td><td>1</td></tr>
+    <tr><td><code>Anima_AnimeNoir.json</code></td><td><span class="badge b-il">IllustriousXL</span></td><td>1024×1024</td><td>28</td><td>6</td><td><code>euler_ancestral</code></td><td><code>normal</code></td><td>1</td></tr>
+    <tr><td><code>Illus_Base.json</code></td><td><span class="badge b-il">IllustriousXL</span></td><td>1024×1024</td><td>28</td><td>5</td><td><code>euler_ancestral</code></td><td><code>normal</code></td><td>1</td></tr>
+    <tr><td><code>Illus_RetroNiji.json</code></td><td><span class="badge b-il">IllustriousXL</span></td><td>1024×1024</td><td>28</td><td>5</td><td><code>euler_ancestral</code></td><td><code>normal</code></td><td>1</td></tr>
+    <tr><td><code>Illus_DarkFantasy.json</code></td><td><span class="badge b-il">IllustriousXL</span></td><td>1024×1024</td><td>28</td><td>5</td><td><code>euler_ancestral</code></td><td><code>normal</code></td><td>1</td></tr>
+    <tr><td><code>Illus_RetroScifi.json</code></td><td><span class="badge b-il">IllustriousXL</span></td><td>1024×1024</td><td>28</td><td>5</td><td><code>euler_ancestral</code></td><td><code>normal</code></td><td>1</td></tr>
+    <tr><td><code>Illus_RetroNeon.json</code></td><td><span class="badge b-il">IllustriousXL</span></td><td>1024×1024</td><td>28</td><td>5</td><td><code>euler_ancestral</code></td><td><code>normal</code></td><td>1</td></tr>
+    <tr><td><code>Pony_Base.json</code></td><td><span class="badge b-pony">Pony</span></td><td>1024×1024</td><td>25</td><td>6</td><td><code>euler_ancestral</code></td><td><code>normal</code></td><td>2</td></tr>
+    <tr><td><code>Pony_RetroAnime.json</code></td><td><span class="badge b-pony">Pony</span></td><td>1024×1024</td><td>25</td><td>6</td><td><code>euler_ancestral</code></td><td><code>normal</code></td><td>2</td></tr>
+    <tr><td><code>GhostMix_Base.json</code></td><td><span class="badge b-sd15">SD 1.5</span></td><td>512×768</td><td>28</td><td>7</td><td><code>dpmpp_2m</code></td><td><code>karras</code></td><td>1</td></tr>
+    <tr><td><code>PastelMix_Base.json</code></td><td><span class="badge b-sd15">SD 1.5</span></td><td>512×768</td><td>28</td><td>9</td><td><code>dpmpp_2m</code></td><td><code>karras</code></td><td>1</td></tr>
+  </table>
+</section>
+
+<section id="lora-map">
+  <h2>Mappa LoRA → Workflow</h2>
+  <p style="font-size:0.8rem;color:var(--muted);margin-bottom:1rem;">ℹ Le LoRA di questo autore non sono indicizzate su CivitAI. Incollami i link CivitAI delle singole LoRA per aggiornare i trigger words ufficiali. Per ora i tag con <em>verificato CivitAI</em> sono confermati, gli altri sono consigliati basandosi sul nome.</p>
+  <table>
+    <tr><th>LoRA</th><th>Arch</th><th>Workflow</th><th>Trigger / Tag consigliati nel prompt</th></tr>
+    <tr><td><code>RetroAnimeFluxV1</code></td><td><span class="badge b-flux">Flux.1</span></td><td><code>Flux_RetroAnime.json</code></td><td><code>retro anime</code>, <code>vintage anime style</code>, <code>80s anime</code></td></tr>
+    <tr><td><code>retro-dark-fantasy-illustration_v10-flux-000037</code></td><td><span class="badge b-flux">Flux.1</span></td><td><code>Flux_DarkFantasy.json</code></td><td><code>dark_fantasy</code>, <code>retro</code>, <code>retro artstyle</code> <em style="color:#8888aa;font-size:0.75rem">(stile puro)</em></td></tr>
+    <tr><td><code>Retro Celestial Scifi_000020_anima</code></td><td><span class="badge b-il">IllustriousXL</span></td><td><code>Anima_CelestialScifi.json</code></td><td><code>retro celestial scifi</code>, <code>cosmic</code>, <code>space art</code> <em style="color:#8888aa;font-size:0.75rem">(stile puro)</em></td></tr>
+    <tr><td><code>Retro_Synth_Noir_Anima_step00002300</code></td><td><span class="badge b-il">IllustriousXL</span></td><td><code>Anima_SynthNoir.json</code></td><td><code>synth noir</code>, <code>neon city</code>, <code>retro noir</code> <em style="color:#8888aa;font-size:0.75rem">(stile puro)</em></td></tr>
+    <tr><td><code>retro_anime_noir_aesthetic_00030_anima</code></td><td><span class="badge b-il">IllustriousXL</span></td><td><code>Anima_AnimeNoir.json</code></td><td><code>anime noir</code>, <code>retro aesthetic</code>, <code>noir style</code> <em style="color:#8888aa;font-size:0.75rem">(stile puro)</em></td></tr>
+    <tr><td><code>retro_horror_anime_00020_anima</code></td><td><span class="badge b-il">IllustriousXL</span></td><td><code>Anima_HorrorAnime.json</code></td><td><code>retro horror</code>, <code>horror anime</code>, <code>dark atmosphere</code> <em style="color:#8888aa;font-size:0.75rem">(stile puro)</em></td></tr>
+    <tr><td><code>RetroNijiIL</code></td><td><span class="badge b-il">IllustriousXL</span></td><td><code>Illus_RetroNiji.json</code></td><td><code>retro niji</code>, <code>vibrant colors</code> <em style="color:#8888aa;font-size:0.75rem">(strength 0.9-1.0)</em></td></tr>
+    <tr><td><code>retro_dark_fantasy_melancholy_illustriousXL</code></td><td><span class="badge b-il">IllustriousXL</span></td><td><code>Illus_DarkFantasy.json</code></td><td><code>dark_fantasy_melancholy</code>, <code>retro</code>, <code>retro artstyle</code> <em style="color:#8888aa;font-size:0.75rem">(strength 0.8-1, verificato CivitAI)</em></td></tr>
+    <tr><td><code>retro_scifi_artstyle_illustriousXL-000021</code></td><td><span class="badge b-il">IllustriousXL</span></td><td><code>Illus_RetroScifi.json</code></td><td><code>retro scifi</code>, <code>retro artstyle</code>, <code>science fiction</code> <em style="color:#8888aa;font-size:0.75rem">(stile puro)</em></td></tr>
+    <tr><td><code>retro_neonV2_illus</code></td><td><span class="badge b-il">IllustriousXL</span></td><td><code>Illus_RetroNeon.json</code></td><td><code>retro_ neon</code> <em style="color:#5bbf8d;font-size:0.75rem">✓ verificato</em></td></tr>
+    <tr><td><code>Retro_Anime_PONY</code></td><td><span class="badge b-pony">Pony</span></td><td><code>Pony_RetroAnime.json</code></td><td><code>retro anime</code>, <code>vintage anime</code> <em style="color:#8888aa;font-size:0.75rem">(stile puro)</em></td></tr>
+    <tr><td><code>Retro_Anime_SDXL_-_Style-000016</code></td><td><span class="badge b-sdxl">SDXL</span></td><td><code>Animagine_RetroSDXL.json</code></td><td><code>retro anime</code>, <code>80s anime aesthetic</code> <em style="color:#8888aa;font-size:0.75rem">(stile puro)</em></td></tr>
+    <tr><td><code>70sSciFiKlein9b</code></td><td><span class="badge b-sdxl">SDXL</span></td><td><code>Jugg_70sScifi.json</code></td><td><code>70s sci-fi</code> <em style="color:#8888aa;font-size:0.75rem">(stile puro, no trigger esplicita)</em></td></tr>
+    <tr><td><code>90sVampireBoudoirKlein9b_000010000</code></td><td><span class="badge b-sdxl">SDXL</span></td><td><code>Jugg_Vampire.json</code></td><td><code>vampire boudoir</code>, <code>gothic atmosphere</code>, <code>90s aesthetic</code>, <code>decadent</code></td></tr>
+    <tr><td><code>DarkGhibliKlein9b_000005000</code></td><td><span class="badge b-sdxl">SDXL</span></td><td><code>Jugg_DarkGhibli.json</code></td><td><code>dark ghibli</code>, <code>dark fantasy</code>, <code>fairytale</code> <em style="color:#8888aa;font-size:0.75rem">(stile puro)</em></td></tr>
+    <tr><td><code>DarkGothicMovieKlein9b</code></td><td><span class="badge b-sdxl">SDXL</span></td><td><code>Jugg_DarkGothic.json</code></td><td><code>dark gothic movie, cinematic gothic, dark atmosphere</code></td></tr>
+    <tr><td><code>OctaneRenderKlein9b</code></td><td><span class="badge b-sdxl">SDXL</span></td><td><code>Jugg_OctaneRender.json</code></td><td><code>Octane Render</code>, <code>cinematic</code>, <code>hyper-detail</code>, <code>glossy surfaces</code></td></tr>
+    <tr><td><code>OpulentDarknessKlein9b_000005000</code></td><td><span class="badge b-sdxl">SDXL</span></td><td><code>Jugg_OpulentDark.json</code></td><td><code>OpulentDarkness</code> <em style="color:#5bbf8d;font-size:0.75rem">✓ verificato</em></td></tr>
+    <tr><td><code>dark_fantasy_movie_z_image_turbo</code></td><td><span class="badge b-sdxl">SDXL</span></td><td><code>Jugg_DarkFantasy.json</code></td><td><code>dark_fantasy_movie</code>, <code>dark fantasy</code>, <code>retro</code> <em style="color:#5bbf8d;font-size:0.75rem">✓ verificato (strength 0.8-1)</em></td></tr>
+    <tr><td><code>GMG_Style-000008</code></td><td><span class="badge b-sdxl">SDXL</span></td><td><code>Jugg_GMGStyle.json</code></td><td><code>gmg style, painterly, artistic illustration</code></td></tr>
+    <tr><td><code>fr4z3tt4</code></td><td><span class="badge b-sdxl">SDXL</span></td><td><code>Jugg_Fr4z3tt4.json</code></td><td><code>fr4z3tt4</code>, <code>heroic fantasy painting</code>, <code>oil painting style</code> <em style="color:#5bbf8d;font-size:0.75rem">✓ verificato</em></td></tr>
+    <tr><td><code>k3nk3lly</code></td><td><span class="badge b-sdxl">SDXL</span></td><td><code>Jugg_K3nk3lly.json</code></td><td><code>k3nk3lly</code>, <code>fantasy art</code>, <code>vibrant painting</code> <em style="color:#5bbf8d;font-size:0.75rem">✓ verificato</em></td></tr>
+    <tr><td><code>RMA</code> (Flux)</td><td><span class="badge b-flux">Flux.1</span></td><td>Jugg_Base manuale</td><td><code>rma style</code></td></tr>
+    <tr><td><code>E9A38EE6A0BCE58C96E5A48D.LF3A</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>Jugg_Base manuale</td><td>(stile puro, no trigger)</td></tr>
+    <tr><td><code>rolstyle_v2</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>Jugg_Base manuale</td><td><code>rolstyle</code>, <code>retro artstyle</code>, <code>anime coloring</code> <em style="color:#5bbf8d;font-size:0.75rem">✓ verificato</em></td></tr>
+    <tr><td><code>playboy-style-v-01-b</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>Jugg_Base manuale</td><td><code>photorealistic, ultra-realistic, high quality, 4k, 1girl</code> (come prefix) <em style="color:#5bbf8d;font-size:0.75rem">✓ verificato</em></td></tr>
+    <tr><td><code>knva retro illustration</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>Jugg_Base manuale</td><td><code>knva</code>, <code>retro illustration</code>, <code>retro artstyle</code> <em style="color:#5bbf8d;font-size:0.75rem">✓ verificato</em></td></tr>
+    <tr><td><code>RetroGameArt</code></td><td><span class="badge b-sdxl">SDXL</span></td><td>Jugg_Base manuale</td><td><code>retro game art</code>, <code>japanese game art</code>, <code>80s game cover</code> <em style="color:#8888aa;font-size:0.75rem">(stile puro)</em></td></tr>
+  </table>
+</section>
+
+<section id="prompts">
+  <h2>Prompt Tags per Architettura</h2>
+  <div class="grid">
+    <div class="card">
+      <h3><span class="badge b-sd15">SD 1.5</span> GhostMix · PastelMix</h3>
+      <p>Prefix: masterpiece, best quality, ultra-detailed, illustration,<br><br>Negative: lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark</p>
+    </div>
+    <div class="card">
+      <h3><span class="badge b-sdxl">SDXL</span> Juggernaut XL</h3>
+      <p>Prefix: masterpiece, best quality, absurdres,<br><br>Negative: lowres, bad anatomy, bad hands, text, error, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry</p>
+    </div>
+    <div class="card">
+      <h3><span class="badge b-sdxl">SDXL</span> Animagine XL 3.1</h3>
+      <p>Prefix: masterpiece, best quality, very aesthetic, absurdres, 1girl,<br><br>Negative: nsfw, lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, fewer digits, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, artist name</p>
+    </div>
+    <div class="card">
+      <h3><span class="badge b-il">IllustriousXL</span> Anima · Illustrious</h3>
+      <p>Prefix: masterpiece, best quality, amazing quality, very aesthetic, absurdres,<br><br>Negative: worst quality, bad quality, displeasing, very displeasing, lowres, bad anatomy, bad perspective, bad proportions, bad face, inaccurate limb, ugly, error</p>
+    </div>
+    <div class="card">
+      <h3><span class="badge b-pony">Pony</span> Pony Diffusion V6 XL</h3>
+      <p>Prefix: score_9, score_8_up, score_7_up, score_6_up, source_anime,<br><br>Negative: score_1, score_2, score_3, score_4, score_5, score_6, worst quality, bad quality</p>
+    </div>
+    <div class="card" id="flux">
+      <h3><span class="badge b-flux">Flux.1</span> Flux Dev</h3>
+      <p>Prefix: high quality, detailed,<br><br>⚠ Negative prompt: LASCIARE VUOTO<br>⚠ CFG: obbligatoriamente 1.0<br>⚠ Sampler: euler | Scheduler: simple<br>⚠ Flux NON segue tag-stile SDXL — usa frasi descrittive in inglese</p>
+    </div>
+    <div class="card" id="krea2">
+      <h3><span class="badge b-krea">Krea 2</span> Krea 2 Turbo BF16</h3>
+      <p>Usa descrizioni naturali in inglese (come Flux)<br><br>⚡ Solo 8 steps — generazione ultra rapida<br>⚠ CFG: obbligatoriamente 1.0 (max 1.5)<br>⚠ Negative prompt: LASCIARE VUOTO<br>⚠ Sampler: euler_ancestral | Scheduler: simple<br>📁 Modello in: diffusion_models/ (non checkpoints!)<br>📁 CLIP: text_encoders/qwen3vl_4b_fp8_scaled.safetensors<br>📁 VAE: vae/qwen_image_vae.safetensors</p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Note Importanti</h2>
+  <div class="warn">Flux.1 e Krea 2: CFG deve essere <strong>1.0</strong>. Valori più alti producono immagini saturate e distorte. Negative prompt deve essere vuoto.</div>
+  <div class="warn">Krea 2 BF16 (24.5GB): richiede molta VRAM. Se errore OOM, usa la versione INT8 (12.6GB) da CivitAI. Krea2 va in <strong>diffusion_models/</strong>, non in checkpoints.</div>
+  <div class="warn">Clip Skip in SillyTavern viene negato automaticamente: ST valore <strong>1</strong> → ComfyUI <strong>-1</strong> | ST valore <strong>2</strong> → ComfyUI <strong>-2</strong></div>
+  <table>
+    <tr><th>Nota</th><th>Dettaglio</th></tr>
+    <tr><td>LoRA strength</td><td>Hardcodata a 0.75 (0.8 per fr4z3tt4 e k3nk3lly) — modificabile nel Workflow Editor di ST</td></tr>
+    <tr><td>Cambio workflow</td><td>Aggiorna sempre Width/Height, CFG, Sampler, Scheduler secondo la tabella sopra</td></tr>
+    <tr><td>LoRA senza workflow</td><td>RMA, rolstyle, playboy, knva, RetroGameArt → aggiungere nodo LoraLoader a Jugg_Base nel Workflow Editor</td></tr>
+    <tr><td>Portrait</td><td>Usa 1024×1536 per SDXL/IL in portrait mode</td></tr>
+    <tr><td>Aggiornare questa pagina</td><td>File in: SillyTavern/public/comfyui_reference.html</td></tr>
+  </table>
+</section>
+
+</main>
+<footer style="text-align:center; padding: 2rem; color: var(--muted); font-size: 0.78rem; border-top: 1px solid var(--border); margin-top: 2rem;">
+  ComfyUI Workflows Reference · SillyTavern · Aggiornato automaticamente
+</footer>
+</body>
+</html>

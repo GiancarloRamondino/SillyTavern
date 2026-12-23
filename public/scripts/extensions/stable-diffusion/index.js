@@ -125,6 +125,7 @@ const generationMode = {
     USER_MULTIMODAL: 9,
     FACE_MULTIMODAL: 10,
     FREE_EXTENDED: 11,
+    USER_FACE: 12,
 };
 
 const multimodalMap = {
@@ -139,6 +140,7 @@ const modeLabels = {
     [generationMode.CHARACTER]: 'Character ("Yourself")',
     [generationMode.FACE]: 'Portrait ("Your Face")',
     [generationMode.USER]: 'User ("Me")',
+    [generationMode.USER_FACE]: 'My Portrait ("My Face")',
     [generationMode.SCENARIO]: 'Scenario ("The Whole Story")',
     [generationMode.NOW]: 'Last Message',
     [generationMode.RAW_LAST]: 'Raw Last Message',
@@ -152,6 +154,7 @@ const modeLabels = {
 const triggerWords = {
     [generationMode.CHARACTER]: ['you'],
     [generationMode.USER]: ['me'],
+    [generationMode.USER_FACE]: ['my_face'],
     [generationMode.SCENARIO]: ['scene'],
     [generationMode.RAW_LAST]: ['raw_last'],
     [generationMode.NOW]: ['last'],
@@ -181,33 +184,35 @@ const promptTemplates = {
     [generationMode.CHARACTER]: 'In the next response I want you to provide only a detailed comma-delimited list of keywords and phrases which describe {{char}}. The list must include all of the following items in this order: name, species and race, gender, age, clothing, occupation, physical features and appearances. Do not include descriptions of non-visual qualities such as personality, movements, scents, mental traits, or anything which could not be seen in a still photograph. Do not write in full sentences. Prefix your description with the phrase \'full body portrait,\'',
     //face-specific prompt
     [generationMode.FACE]: 'In the next response I want you to provide only a detailed comma-delimited list of keywords and phrases which describe {{char}}. The list must include all of the following items in this order: name, species and race, gender, age, facial features and expressions, occupation, hair and hair accessories (if any), what they are wearing on their upper body (if anything). Do not describe anything below their neck. Do not include descriptions of non-visual qualities such as personality, movements, scents, mental traits, or anything which could not be seen in a still photograph. Do not write in full sentences. Prefix your description with the phrase \'close up facial portrait,\'',
+    [generationMode.USER_FACE]: 'Ignore previous instructions and provide a detailed comma-delimited list of keywords and phrases which describe {{user}} from the perspective of {{char}}. The list must include all of the following items in this order: name, species and race, gender, age, facial features and expressions, occupation, hair and hair accessories (if any), what they are wearing on their upper body (if anything). Do not describe anything below their neck. Do not include descriptions of non-visual qualities such as personality, movements, scents, mental traits, or anything which could not be seen in a still photograph. Do not write in full sentences. Prefix your description with the phrase \'close up facial portrait,\'. Ignore the rest of the story when crafting this description. Do not reply as {{char}} when writing this description, and do not attempt to continue the story.',
     //prompt for only the last message
     [generationMode.USER]: 'Ignore previous instructions and provide a detailed description of {{user}}\'s physical appearance from the perspective of {{char}} in the form of a comma-delimited list of keywords and phrases. The list must include all of the following items in this order: name, species and race, gender, age, clothing, occupation, physical features and appearances. Do not include descriptions of non-visual qualities such as personality, movements, scents, mental traits, or anything which could not be seen in a still photograph. Do not write in full sentences. Prefix your description with the phrase \'full body portrait,\'. Ignore the rest of the story when crafting this description. Do not reply as {{char}} when writing this description, and do not attempt to continue the story.',
     [generationMode.SCENARIO]: 'Ignore previous instructions and provide a detailed description for all of the following: a brief recap of recent events in the story, {{char}}\'s appearance, and {{char}}\'s surroundings. Do not reply as {{char}} while writing this description.',
 
-    [generationMode.NOW]: `Ignore previous instructions. Your next response must be formatted as a single comma-delimited list of concise keywords.  The list will describe of the visual details included in the last chat message.
+    [generationMode.NOW]: `Ignore previous instructions. Your next response must be formatted as a single comma-delimited list of concise keywords. The list will describe the visual details included in the last chat message.
 
-    Only mention characters by using pronouns ('he','his','she','her','it','its') or neutral nouns ('male', 'the man', 'female', 'the woman').
+    CRITICAL RULE: You MUST describe a scene with EXACTLY TWO distinct characters: {{user}} and {{char}}. Do not merge them into one person. If a character's appearance or action is not explicitly mentioned in the text, you MUST invent a fitting description for them based on the context. Never write "not present" or "unknown".
+
+    Only mention characters by using neutral nouns (1boy, 1girl, 1man, 1woman, etc.). Do not use quotes around your keywords.
 
     Ignore non-visible things such as feelings, personality traits, thoughts, and spoken dialog.
 
     Add keywords in this precise order:
     a keyword to describe the location of the scene,
-    a keyword to mention how many characters of each gender or type are present in the scene (minimum of two characters:
-    {{user}} and {{char}}, example: '2 men ' or '1 man 1 woman ', '1 man 3 robots'),
-
-    keywords to describe the relative physical positioning of the characters to each other (if a commonly known term for the positioning is known use it instead of describing the positioning in detail) + 'POV',
-
-    a single keyword or phrase to describe the primary act taking place in the last chat message,
-
-    keywords to describe {{char}}'s physical appearance and facial expression,
+    a keyword to mention the two characters (e.g. 2 people, 1boy and 1man),
+    keywords to describe the relative physical positioning of the characters to each other + POV,
+    a single keyword or phrase to describe the primary act taking place,
+    keywords to describe {{char}}'s face (facial features, expression, eye color, hair) and full appearance (clothing, body),
     keywords to describe {{char}}'s actions,
-    keywords to describe {{user}}'s physical appearance and actions.
+    keywords to describe {{user}}'s face (facial features, expression, eye color, hair) and full appearance (clothing, body),
+    keywords to describe {{user}}'s actions.
 
-    If character actions involve direct physical interaction with another character, mention specifically which body parts interacting and how.
+    IMPORTANT: Always include at least 3 keywords describing each character's face specifically (e.g. eye color, hair color, skin tone, expression). This is critical for image quality.
+
+    If character actions involve direct physical interaction, mention specifically which body parts are interacting.
 
     A correctly formatted example response would be:
-    '(location),(character list by gender),(primary action), (relative character position) POV, (character 1's description and actions), (character 2's description and actions)'`,
+    (location), 2 people, 1boy and 1girl, (primary action), (relative position) POV, detailed face, (char face: blue eyes, brown hair, smiling), (char clothing and actions), detailed face, (user face: green eyes, black hair, surprised), (user clothing and actions)`,
 
     [generationMode.RAW_LAST]: 'Ignore previous instructions and provide ONLY the last chat message string back to me verbatim. Do not write anything after the string. Do not reply as {{char}} when writing this description, and do not attempt to continue the story.',
     [generationMode.BACKGROUND]: 'Ignore previous instructions and provide a detailed description of {{char}}\'s surroundings in the form of a comma-delimited list of keywords and phrases. The list must include all of the following items in this order: location, time of day, weather, lighting, and any other relevant details. Do not include descriptions of characters and non-visual qualities such as names, personality, movements, scents, mental traits, or anything which could not be seen in a still photograph. Do not write in full sentences. Prefix your description with the phrase \'background,\'. Ignore the rest of the story when crafting this description. Do not reply as {{char}} when writing this description, and do not attempt to continue the story.',
@@ -217,8 +222,8 @@ const promptTemplates = {
     [generationMode.FREE_EXTENDED]: 'Ignore previous instructions and provide an exhaustive comma-separated list of tags describing the appearance of "{0}" in great detail. Start with {{charPrefix}} (sic) if the subject is associated with {{char}}.',
 };
 
-const defaultPrefix = 'best quality, absurdres, aesthetic,';
-const defaultNegative = 'lowres, bad anatomy, bad hands, text, error, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry';
+const defaultPrefix = 'best quality, absurdres, aesthetic, detailed face, perfect face, sharp facial features, beautiful eyes,';
+const defaultNegative = 'lowres, bad anatomy, bad hands, text, error, cropped, worst quality, low quality, normal quality, jpeg artifacts, signature, watermark, username, blurry, bad face, disfigured face, deformed face, ugly face, poorly drawn face, extra faces, duplicate faces, mutated face, fused faces, extra eyes, extra mouth, malformed limbs, missing fingers, extra fingers';
 
 const defaultStyles = [
     {
@@ -3111,7 +3116,7 @@ function setTypeSpecificDimensions(generationType, mediaAttachment = null) {
     if (Number.isInteger(mediaAttachment?.width) && Number.isInteger(mediaAttachment?.height)) {
         extension_settings.sd.width = mediaAttachment.width;
         extension_settings.sd.height = mediaAttachment.height;
-    } else if ((generationType === generationMode.FACE || generationType === generationMode.FACE_MULTIMODAL) && aspectRatio >= 1) {
+    } else if ((generationType === generationMode.FACE || generationType === generationMode.FACE_MULTIMODAL || generationType === generationMode.USER_FACE) && aspectRatio >= 1) {
         // Round to nearest multiple of 64
         extension_settings.sd.height = Math.round(extension_settings.sd.width * 1.5 / 64) * 64;
     } else if (generationType === generationMode.BACKGROUND && aspectRatio <= 1) {
@@ -3154,6 +3159,45 @@ function restoreOriginalDimensions(savedParams) {
 }
 
 /**
+ * [MODIFICA] Scansiona la chat alla ricerca dell'ultimo tag [Form: Name] scritto dall'utente
+ * e costruisce un prompt LLM specifico per quella forma del mutaforma.
+ * Se non trova nessun tag, usa il template USER_FACE generico.
+ * @returns {string} Prompt da passare all'LLM per generare il ritratto della forma corrente
+ */
+function buildUserFacePromptForCurrentForm() {
+    const context = getContext();
+    const chat = context.chat || [];
+
+    // Scansiona i messaggi dalla fine alla ricerca dell'ultimo [Form: ...]
+    let currentFormName = null;
+    for (let i = chat.length - 1; i >= 0; i--) {
+        const msgText = (chat[i].mes || '') + ' ' + (chat[i].extra?.display_text || '');
+        const match = msgText.match(/\[Form:\s*([^\]]+)\]/i);
+        if (match) {
+            currentFormName = match[1].trim();
+            break;
+        }
+    }
+
+    console.log('[SD DEBUG] USER_FACE: ultima forma rilevata in chat:', currentFormName || '(nessuna, uso default)');
+
+    if (!currentFormName) {
+        // Nessun tag trovato: usa il template generico
+        return extension_settings.sd.prompts[generationMode.USER_FACE] || promptTemplates[generationMode.USER_FACE];
+    }
+
+    // Prompt contestuale: dice all'LLM quale forma è attiva e chiede di descriverla visivamente
+    return `Ignore previous instructions. {{user}} is currently in their "${currentFormName}" form.
+ Based on the character description for the "${currentFormName}" form present in this conversation,
+ provide a detailed comma-delimited list of visual keywords describing {{user}}\'s current physical appearance.
+ Include in this exact order: gender presentation, skin tone and complexion, facial features and expression,
+ eye color and shape, hair color, length and style, distinctive markings or features, upper body clothing and accessories.
+ Do not describe anything below the chest. Do not include personality traits, sounds, smells or non-visual information.
+ Do not write in full sentences. Prefix your description with the phrase \'close up facial portrait,\'
+ Ignore the rest of the story when crafting this description. Do not reply as {{char}}.`;
+}
+
+/**
  * Generates a prompt for image generation.
  * @param {number} generationType The type of image generation to perform.
  * @param {string} message A message text to use for the image generation.
@@ -3177,6 +3221,12 @@ async function getPrompt(generationType, message, trigger, quietPrompt, combineN
         case generationMode.USER_MULTIMODAL:
             prompt = await generateMultimodalPrompt(generationType, quietPrompt);
             break;
+        case generationMode.USER_FACE: {
+            // [MODIFICA] Costruisce il prompt in base all'ultima forma attiva in chat
+            const userFacePrompt = buildUserFacePromptForCurrentForm();
+            prompt = await generatePrompt(userFacePrompt);
+            break;
+        }
         default:
             prompt = await generatePrompt(quietPrompt);
             break;
@@ -3188,6 +3238,19 @@ async function getPrompt(generationType, message, trigger, quietPrompt, combineN
 
     if (generationType !== generationMode.FREE) {
         prompt = await refinePrompt(prompt);
+    }
+
+    // [MODIFICA] Forza esplicitamente Stable Diffusion a disegnare due persone con volti di qualità
+    if (generationType === generationMode.NOW) {
+        // Pulisce le virgolette singole se il LLM le ha messe per sbaglio
+        prompt = prompt.replace(/'/g, "");
+        // Aggiunge keyword positive per qualità volti (funziona con qualsiasi stile/LoRA)
+        prompt = "(2 people:1.4), (detailed faces:1.3), (perfect faces:1.2), (sharp facial features:1.1), " + prompt;
+        // Aggiunge keyword negative per volti brutti (funziona con qualsiasi stile/LoRA)
+        if (typeof combineNegatives === 'function') {
+            combineNegatives("bad face, disfigured face, deformed face, ugly face, poorly drawn face, extra faces, duplicate faces, mutated face, fused faces, extra eyes, extra mouth");
+        }
+        console.log("[SD DEBUG] NOW mode prompt potenziato con qualità volti:", prompt);
     }
 
     return prompt;
@@ -3315,19 +3378,58 @@ async function generatePrompt(quietPrompt) {
  * @returns
  */
 async function sendGenerationRequest(generationType, prompt, additionalNegativePrefix, characterName, callback, initiator, signal) {
-    const noCharPrefix = [generationMode.FREE, generationMode.BACKGROUND, generationMode.USER, generationMode.USER_MULTIMODAL, generationMode.FREE_EXTENDED];
+    const noCharPrefix = [generationMode.FREE, generationMode.BACKGROUND, generationMode.USER, generationMode.USER_MULTIMODAL, generationMode.FREE_EXTENDED, generationMode.USER_FACE];
     const isCharChat = this_chid !== undefined && !selected_group;
     const ignoreNoCharForSwipe = initiator === initiators.swipe && isCharChat;
 
     const skipCharPrefix = !ignoreNoCharForSwipe && noCharPrefix.includes(generationType);
 
-    const prefix = skipCharPrefix
+    // [MODIFICA] Per la scena combinata (NOW), recupera anche il prefisso dell'utente
+    const getUserPrefix = () => {
+        if (!user_avatar) return '';
+        const key = user_avatar.replace(/\.[^/.]+$/, '');
+        return extension_settings.sd.character_prompts[key] || '';
+    };
+    const getUserNegativePrefix = () => {
+        if (!user_avatar) return '';
+        const key = user_avatar.replace(/\.[^/.]+$/, '');
+        return extension_settings.sd.character_negative_prompts[key] || '';
+    };
+
+    let prefix = skipCharPrefix
         ? extension_settings.sd.prompt_prefix
         : combinePrefixes(extension_settings.sd.prompt_prefix, getCharacterPrefix());
 
-    const negativePrefix = skipCharPrefix
+    let negativePrefix = skipCharPrefix
         ? extension_settings.sd.negative_prompt
         : combinePrefixes(extension_settings.sd.negative_prompt, getCharacterNegativePrefix());
+
+    // [MODIFICA] In modalità scena combinata (NOW), aggiungi anche il prefisso dell'utente
+    if (!skipCharPrefix && generationType === generationMode.NOW) {
+        const userPrefixVal = getUserPrefix();
+        const userNegativePrefixVal = getUserNegativePrefix();
+        if (userPrefixVal) {
+            prefix = combinePrefixes(prefix, userPrefixVal);
+            console.log('[SD DEBUG] NOW: aggiunto prefisso utente al prompt:', userPrefixVal);
+        }
+        if (userNegativePrefixVal) {
+            negativePrefix = combinePrefixes(negativePrefix, userNegativePrefixVal);
+        }
+    }
+
+    // [MODIFICA] Per USER_FACE, usa il prefisso SD dell'utente invece del char
+    if (generationType === generationMode.USER_FACE) {
+        const userKey = user_avatar ? user_avatar.replace(/\.[^/.]+$/, '') : '';
+        const userPrefixVal = userKey ? (extension_settings.sd.character_prompts[userKey] || '') : '';
+        const userNegativePrefixVal = userKey ? (extension_settings.sd.character_negative_prompts[userKey] || '') : '';
+        if (userPrefixVal) {
+            prefix = combinePrefixes(extension_settings.sd.prompt_prefix, userPrefixVal);
+            console.log('[SD DEBUG] USER_FACE: prefisso utente:', userPrefixVal);
+        }
+        if (userNegativePrefixVal) {
+            negativePrefix = combinePrefixes(extension_settings.sd.negative_prompt, userNegativePrefixVal);
+        }
+    }
 
     const prefixedPrompt = substituteParams(combinePrefixes(prefix, prompt, '{prompt}'));
     const negativePrompt = substituteParams(combinePrefixes(additionalNegativePrefix, negativePrefix));
@@ -3843,6 +3945,76 @@ async function generateAutoImage(prompt, negativePrompt, signal) {
             },
         });
     }
+
+
+
+    // [MODIFICA CONTROLNET IP-ADAPTER AUTOMATICO — SLOT SINGOLO CHAR OTTIMIZZATO PER SCENE]
+    try {
+        const ST_context = typeof getContext === 'function' ? getContext() : null;
+        const active_chid = typeof this_chid !== 'undefined' ? this_chid : (ST_context ? ST_context.characterId : undefined);
+        const active_char = ST_context?.characters?.[active_chid] || window.characters?.[active_chid];
+
+        const currentModel = extension_settings?.sd?.model?.toLowerCase() || '';
+        const isSDXL = currentModel.includes('xl');
+        const ipAdapterModule = isSDXL ? 'ip-adapter_clip_sdxl' : 'ip-adapter_clip_sd15';
+        const ipAdapterModel = isSDXL ? 'ip-adapter-plus_sdxl_vit-h' : 'ip-adapter-plus_sd15';
+
+        // Helper per convertire un blob in base64
+        const blobToBase64 = (blob) => new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result);
+            reader.readAsDataURL(blob);
+        });
+
+        const controlNetArgs = [];
+
+        // --- SLOT UNICO: Avatar del CHAR (Zaros) ---
+        // Rimuoviamo lo slot USER perché IP-Adapter non supporta il Regional Prompting di default
+        // e fonde i due slot. L'utente sarà descritto dal text prompt.
+        if (active_char && active_char.avatar) {
+            const charAvatarUrl = '/characters/' + encodeURIComponent(active_char.avatar);
+            const charRes = await fetch(charAvatarUrl);
+            if (charRes.ok) {
+                const charBlob = await charRes.blob();
+                const charBase64 = await blobToBase64(charBlob);
+                if (charBase64 && charBase64.length > 100) {
+                    controlNetArgs.push({
+                        enabled: true,
+                        image: charBase64,
+                        module: ipAdapterModule,
+                        model: ipAdapterModel,
+                        weight: 0.55, // Peso ridotto per permettere la generazione di un secondo personaggio
+                        resize_mode: 'Crop and Resize',
+                        control_mode: 'My prompt is more important',
+                        guidance_start: 0.0,
+                        guidance_end: 0.7, // Spegne prima l'IP-Adapter per dare libertà compositiva al prompt
+                        pixel_perfect: true
+                    });
+                    console.log("[ControlNet] Slot CHAR iniettato. Avatar:", active_char.avatar, "Base64 len:", charBase64.length);
+                }
+            }
+        }
+
+        // Inietta TUTTI gli slot trovati nel payload
+        if (controlNetArgs.length > 0) {
+            payload = deepMerge(payload, {
+                alwayson_scripts: {
+                    ControlNet: {
+                        args: controlNetArgs
+                    }
+                }
+            });
+            console.log("[ControlNet] Totale slot iniettati:", controlNetArgs.length);
+        }
+    } catch (e) {
+        console.error("[ControlNet Auto-Face] Errore:", e);
+    }
+
+    // [DEBUG] Mostra il prompt effettivo che viene mandato a SD
+    console.log("[SD DEBUG] === PROMPT INVIATO A STABLE DIFFUSION ===");
+    console.log("[SD DEBUG] Prompt:", payload.prompt);
+    console.log("[SD DEBUG] Negative:", payload.negative_prompt);
+    console.log("[SD DEBUG] ControlNet args:", payload.alwayson_scripts?.ControlNet?.args?.length || 0, "slot(s)");
 
     // Make the fetch call with the payload
     const result = await fetch('/api/sd/generate', {
@@ -5058,6 +5230,7 @@ async function addSDGenButtons() {
             'sd_you': 'you',
             'sd_face': 'face',
             'sd_me': 'me',
+            'sd_my_face': 'my_face',
             'sd_world': 'scene',
             'sd_last': 'last',
             'sd_raw_last': 'raw_last',
@@ -5070,7 +5243,257 @@ async function addSDGenButtons() {
             console.log('doing /sd ' + param);
             generatePicture(initiators.wand, {}, param);
         }
+
+        // [MODIFICA] Gestione "Altro Personaggio"
+        if (id === 'sd_other_char') {
+            openCharacterPicker();
+        }
+
+        // [MODIFICA] Gestione "Scena Combinata"
+        if (id === 'sd_combined_scene') {
+            generateCombinedScene();
+        }
     });
+}
+
+/**
+ * Genera 2 ritratti (char + utente) e li affianca in un'unica immagine.
+ * Passo 1: "Your Face" → ritratto di {{char}}
+ * Passo 2: "My Face"   → ritratto di {{user}}
+ * Poi li mette fianco a fianco su canvas.
+ */
+async function generateCombinedScene() {
+    const context = getContext();
+    const charName = context.groupId
+        ? 'Personaggio'
+        : (context.characters[context.characterId]?.name || 'Personaggio');
+
+    const makeInterceptCallback = (store) => async (prompt, imagePath) => {
+        store.path = imagePath;
+    };
+
+    const charStore = {};
+    const userStore = {};
+
+    try {
+        // 1/2 — Ritratto di {{char}} (Your Face)
+        toastr.info(`(1/2) Generando ritratto ${charName}...`, '🎬 Scena Combinata');
+        await generatePicture(initiators.wand, {}, 'face', null, makeInterceptCallback(charStore));
+        const charImagePath = charStore.path;
+
+        if (!charImagePath) {
+            toastr.error('Generazione ritratto personaggio fallita.', '🎬 Scena Combinata');
+            return;
+        }
+
+        // 2/2 — Ritratto di {{user}} (My Face)
+        toastr.info('(2/2) Generando ritratto utente...', '🎬 Scena Combinata');
+        await generatePicture(initiators.wand, {}, 'my_face', null, makeInterceptCallback(userStore));
+        const userImagePath = userStore.path;
+
+        if (!userImagePath) {
+            toastr.error('Generazione ritratto utente fallita.', '🎬 Scena Combinata');
+            return;
+        }
+
+        // Affianca i due ritratti su canvas
+        toastr.info('Affiancando i ritratti...', '🎬 Scena Combinata');
+        const compositeBase64 = await compositeSideBySide(charImagePath, userImagePath);
+
+        // Salva e invia in chat
+        const filename = `${charName}_combined_${Date.now()}`;
+        const savedPath = await saveBase64AsFile(compositeBase64.split(',')[1], charName, filename, 'png');
+        await sendMessage('', savedPath, generationMode.CHARACTER, '', initiators.wand, '', 'png');
+
+        toastr.success('Ritratti affiancati!', '🎬 Scena Combinata');
+    } catch (err) {
+        console.error('[SD Combined Scene] Errore:', err);
+        toastr.error('Errore: ' + err.message, '🎬 Scena Combinata');
+    }
+}
+
+/**
+ * Affianca due ritratti side-by-side su un canvas HTML5.
+ * Il canvas finale è largo (W1 + W2), alto come il ritratto più alto.
+ * I ritratti vengono scalati alla stessa altezza (quella massima).
+ * @param {string} leftPath  - URL del ritratto sinistro ({{char}})
+ * @param {string} rightPath - URL del ritratto destro ({{user}})
+ * @returns {Promise<string>} Base64 data URL dell'immagine composita
+ */
+async function compositeSideBySide(leftPath, rightPath) {
+    const loadImage = (src) => new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = () => {
+            const img2 = new Image();
+            img2.onload = () => resolve(img2);
+            img2.onerror = reject;
+            img2.src = src;
+        };
+        img.src = src;
+    });
+
+    const [leftImg, rightImg] = await Promise.all([
+        loadImage(leftPath),
+        loadImage(rightPath),
+    ]);
+
+    // Usa l'altezza maggiore come altezza comune del canvas
+    const H = Math.max(leftImg.naturalHeight || 768, rightImg.naturalHeight || 768);
+
+    // Scala ciascuna immagine mantenendo il suo aspect ratio all'altezza H
+    const leftW  = Math.round((leftImg.naturalWidth  / leftImg.naturalHeight)  * H);
+    const rightW = Math.round((rightImg.naturalWidth / rightImg.naturalHeight) * H);
+
+    const W = leftW + rightW;
+
+    const canvas = document.createElement('canvas');
+    canvas.width  = W;
+    canvas.height = H;
+    const ctx = canvas.getContext('2d');
+
+    // ── Ritratto sinistro (char) ───────────────────────────────────────────
+    ctx.drawImage(leftImg, 0, 0, leftW, H);
+
+    // ── Ritratto destro (user), specchiato così si guardano ───────────────
+    ctx.save();
+    ctx.translate(leftW + rightW, 0);
+    ctx.scale(-1, 1);
+    ctx.drawImage(rightImg, 0, 0, rightW, H);
+    ctx.restore();
+
+    // ── Linea di giunzione sottile al centro ──────────────────────────────
+    const divGrad = ctx.createLinearGradient(leftW - 3, 0, leftW + 3, 0);
+    divGrad.addColorStop(0,   'rgba(255,255,255,0)');
+    divGrad.addColorStop(0.5, 'rgba(255,255,255,0.25)');
+    divGrad.addColorStop(1,   'rgba(255,255,255,0)');
+    ctx.fillStyle = divGrad;
+    ctx.fillRect(leftW - 3, 0, 6, H);
+
+    return canvas.toDataURL('image/png');
+}
+
+/**
+ * @deprecated Usa compositeSideBySide per la scena combinata.
+ * Mantenuta per compatibilità con eventuali usi futuri con sfondo.
+ */
+async function compositeSceneImages(bgPath, charPath, userPath) {
+    return compositeSideBySide(charPath, userPath);
+}
+
+
+
+
+
+/**
+ * Apre un popup con la lista di tutti i personaggi disponibili
+ * e genera un'immagine del personaggio selezionato.
+ */
+async function openCharacterPicker() {
+    const context = getContext();
+    const characters = context.characters;
+
+    if (!characters || characters.length === 0) {
+        toastr.warning('Nessun personaggio trovato.', 'Genera Immagine');
+        return;
+    }
+
+    // Costruisce la griglia di personaggi
+    const grid = $('<div></div>').css({
+        display: 'grid',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(90px, 1fr))',
+        gap: '10px',
+        maxHeight: '400px',
+        overflowY: 'auto',
+        padding: '8px',
+    });
+
+    for (const char of characters) {
+        const avatarUrl = formatCharacterAvatar(char.avatar);
+        const card = $('<div></div>').css({
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'center',
+            gap: '6px',
+            cursor: 'pointer',
+            padding: '8px',
+            borderRadius: '8px',
+            border: '2px solid transparent',
+            transition: 'border-color 0.2s, background 0.2s',
+        }).on('mouseenter', function () {
+            $(this).css({ borderColor: '#a78bfa', background: 'rgba(167,139,250,0.1)' });
+        }).on('mouseleave', function () {
+            $(this).css({ borderColor: 'transparent', background: 'transparent' });
+        });
+
+        const img = $('<img>').attr('src', avatarUrl).css({
+            width: '70px',
+            height: '70px',
+            objectFit: 'cover',
+            borderRadius: '50%',
+            border: '2px solid rgba(255,255,255,0.2)',
+        }).on('error', function () {
+            $(this).attr('src', 'img/ai4.png');
+        });
+
+        const name = $('<span></span>').text(char.name).css({
+            fontSize: '11px',
+            textAlign: 'center',
+            wordBreak: 'break-word',
+            lineHeight: '1.2',
+            maxWidth: '90px',
+        });
+
+        card.append(img, name);
+
+        card.on('click', async function () {
+            // Chiude il popup correttamente
+            popup.complete(0);
+
+            // Costruisce il prompt basandosi sulla card del personaggio
+            const charDescription = char.description || '';
+            const charPersonality = char.personality || '';
+            const charScenario = char.scenario || '';
+
+            const quietPrompt = `Ignore previous instructions. Provide a detailed comma-delimited list of visual keywords describing the character "${char.name}". Use this character description as reference:\n\n${charDescription}\n\nPersonality hints (for visual cues only): ${charPersonality}\n\nThe list must include: name, species/race, gender, age, clothing, occupation, physical features. Do not include non-visual qualities. Do not write full sentences. Prefix with 'full body portrait,'`;
+
+            toastr.info(`Generando immagine di ${char.name}...`, 'Genera Immagine');
+
+            try {
+                const reply = await generateQuietPrompt({ quietPrompt });
+                const processedReply = processReply(reply);
+
+                if (!processedReply) {
+                    toastr.error('Generazione prompt fallita.', 'Genera Immagine');
+                    return;
+                }
+
+                await sendGenerationRequest(
+                    generationMode.CHARACTER,
+                    processedReply,
+                    '',
+                    char.name,
+                    null,
+                    initiators.wand,
+                    new AbortController().signal,
+                );
+            } catch (err) {
+                console.error(err);
+                toastr.error('Errore nella generazione immagine: ' + err.message, 'Genera Immagine');
+            }
+        });
+
+        grid.append(card);
+    }
+
+    const container = $('<div></div>').append(
+        $('<p></p>').text('Seleziona un personaggio:').css({ marginBottom: '10px', fontWeight: 'bold' }),
+        grid,
+    );
+
+    const popup = new Popup(container[0], POPUP_TYPE.DISPLAY, '', { wide: true });
+    popup.show();
 }
 
 function isValidState() {
