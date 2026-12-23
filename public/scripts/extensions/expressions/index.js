@@ -18,6 +18,8 @@ import { generateWebLlmChatPrompt, isWebLlmSupported } from '../shared.js';
 import { Popup, POPUP_RESULT } from '../../popup.js';
 import { t } from '../../i18n.js';
 import { removeReasoningFromString } from '../../reasoning.js';
+import { macros } from '../../macros/macro-system.js';
+import { MacrosParser } from '/scripts/macros.js';
 export { MODULE_NAME };
 
 /**
@@ -104,6 +106,19 @@ let lastServerResponseTime = 0;
 export let lastExpression = {};
 
 /**
+ * Gets the current fallback expression, including the labels for when it is not set
+ * @returns {string|null}
+ */
+function getCurrentFallbackExpression() {
+    const expression = extension_settings?.expressions.fallback_expression;
+    const showEmojis = extension_settings?.expressions?.showDefault;
+
+    if (!expression && showEmojis) return OPTION_EMOJI_FALLBACK;
+    if (!expression) return OPTION_NO_FALLBACK;
+
+    return expression;
+}
+/**
  * Returns a placeholder image object for a given expression
  * @param {string} expression - The expression label
  * @param {boolean} [isCustom=false] - Whether the expression is custom
@@ -118,6 +133,21 @@ function getPlaceholderImage(expression, isCustom = false) {
         fileName: 'No-Image-Placeholder.svg',
         imageSrc: '/img/No-Image-Placeholder.svg',
     };
+}
+
+/**
+ * Tells listeners which sprite a character shows now, so other views can follow the expression.
+ * @param {string} spriteFolderName - The sprite folder, the character name optionally followed by a subfolder
+ * @param {string?} expression - The expression that was set, empty when there was none to set
+ * @param {ExpressionImage?} spriteFile - The sprite shown, or null if the character has none for it
+ */
+async function emitExpressionUpdated(spriteFolderName, expression, spriteFile) {
+    await eventSource.emit(event_types.EXPRESSION_UPDATED, {
+        name: spriteFolderName.split('/')[0],
+        spriteFolderName,
+        expression: spriteFile?.expression ?? expression ?? '',
+        imageSrc: spriteFile?.imageSrc ?? null,
+    });
 }
 
 function isVisualNovelMode() {
@@ -161,7 +191,7 @@ async function visualNovelRemoveInactive(container) {
             const element = $(current);
             const avatar = element.data('avatar');
 
-            if (!group.members.includes(avatar) || group.disabled_members.includes(avatar)) {
+            if (!group.members.includes(avatar) || (group.disabled_members.includes(avatar) && hideMutedSprites)) {
                 element.fadeOut(250, () => {
                     element.remove();
                     resolve();
@@ -229,6 +259,7 @@ async function visualNovelSetCharacterSprites(vnContainer, spriteFolderName, exp
                 const path = spriteFile?.imageSrc || '';
                 img = expressionImage.find('img');
                 await setImage(img, path);
+                await emitExpressionUpdated(memberSpriteFolderName, expression, spriteFile);
             }
             expressionImage.toggleClass('hidden', !spriteFile);
         } else {
@@ -241,6 +272,7 @@ async function visualNovelSetCharacterSprites(vnContainer, spriteFolderName, exp
             template.toggleClass('hidden', !spriteFile);
             img = template.find('img');
             await setImage(img, spriteFile?.imageSrc || '');
+            await emitExpressionUpdated(memberSpriteFolderName, expression, spriteFile);
             const fadeInPromise = new Promise(resolve => {
                 template.fadeIn(250, () => resolve());
             });
@@ -678,7 +710,7 @@ async function setSpriteFolderCommand({ name }, folder) {
     if (folder.startsWith('/') || folder.startsWith('\\')) {
         const currentLastMessage = getLastCharacterMessage();
         if (currentLastMessage.name === null && !name) {
-            toastr.error('At least one character message is required to set a sprites subfolder.', 'Provide the name with "name=" argument.');
+            toastr.error(t`At least one character message is required to set a sprites subfolder.`, 'Provide the name with "name=" argument.');
             return '';
         }
         folder = folder.slice(1);
@@ -694,11 +726,11 @@ async function setSpriteFolderCommand({ name }, folder) {
 
 async function classifyCallback(/** @type {{api: string?, filter: string?, prompt: string?}} */ { api = null, filter = null, prompt = null }, text) {
     if (!text) {
-        toastr.error('No text provided');
+        toastr.error(t`No text provided`);
         return '';
     }
     if (api && !Object.keys(EXPRESSION_API).includes(api)) {
-        toastr.error('Invalid API provided');
+        toastr.error(t`Invalid API provided`);
         return '';
     }
 
@@ -706,12 +738,12 @@ async function classifyCallback(/** @type {{api: string?, filter: string?, promp
     const filterAvailable = !isFalseBoolean(filter);
 
     if (expressionApi === EXPRESSION_API.none) {
-        toastr.warning('No classifier API selected');
+        toastr.warning(t`No classifier API selected`);
         return '';
     }
 
     if (!modules.includes('classify') && expressionApi == EXPRESSION_API.extras) {
-        toastr.warning('Text classification is disabled or not available');
+        toastr.warning(t`Text classification is disabled or not available`);
         return '';
     }
 
@@ -787,12 +819,47 @@ async function setSpriteSlashCommand({ type }, searchTerm) {
 }
 
 /**
+ * Get all the currently set expression labels.
+ * @param {Object} args
+ * @param {'true'|'false'|'only'} [args.custom] - Whether to filter out or return only custom expressions
+ * @param {'true'|'false'} [args.filter] - Filter the list to only include expressions that have available sprites for the current character
+ * @param {import('../../slash-commands/SlashCommandReturnHelper.js').SlashCommandReturnType} [args.return] - In which format must the expressions be returned
+ * @param {string} characterName
+ * @returns {Promise<string>}
+ */
+async function getExpressionListSlashCommand(args, characterName) {
+    const { custom, filter = 'true', return: returnType = 'pipe' } = args;
+
+    const expressions = await getExpressionsList({ filterAvailable: !isFalseBoolean(filter) });
+    const customExpressions = extension_settings?.expressions?.custom || [];
+    const expressionsMap = {
+        default: expressions.filter(expression => !customExpressions.includes(expression)),
+        custom: customExpressions,
+        all: expressions,
+    };
+
+    let expressionIndex = 'all';
+
+    if (custom === 'false') expressionIndex = 'default';
+    if (custom === 'only') expressionIndex = 'custom';
+
+    try {
+        return await slashCommandReturnHelper.doReturn(returnType, expressionsMap[expressionIndex], {
+            objectToStringFunc: list => list.join(', '),
+        });
+    } catch (err) {
+        console.error(err);
+        return '';
+    }
+}
+
+/**
  * @param {string} expressionName - Label of the expression to set as fallback
  */
 function setFallBackExpressionSlashCommand(args, expressionName) {
     expressionName = expressionName.trim().toLowerCase();
 
-    if (!expressionName) return extension_settings?.expressions?.fallback_expression || '';
+    if (!expressionName) return getCurrentFallbackExpression();
 
     const select = /** @type {HTMLSelectElement} */(document.getElementById('expression_fallback'));
     const fallbackExpressions = Array
@@ -1081,7 +1148,11 @@ export async function getExpressionLabel(text, expressionsApi = extension_settin
 
                 const expressionsList = await getExpressionsList({ filterAvailable: filterAvailable });
                 const prompt = substituteParamsExtended(customPrompt, { labels: expressionsList }) || await getLlmPrompt(expressionsList);
-                eventSource.once(event_types.TEXT_COMPLETION_SETTINGS_READY, onTextGenSettingsReady);
+                const applySettings = args => {
+                    eventSource.removeListener(event_types.TEXT_COMPLETION_SETTINGS_READY, applySettings);
+                    onTextGenSettingsReady(args);
+                };
+                eventSource.on(event_types.TEXT_COMPLETION_SETTINGS_READY, applySettings);
 
                 let emotionResponse;
                 try {
@@ -1095,6 +1166,7 @@ export async function getExpressionLabel(text, expressionsApi = extension_settin
                             break;
                     }
                 } finally {
+                    eventSource.removeListener(event_types.TEXT_COMPLETION_SETTINGS_READY, applySettings);
                     inApiCall = false;
                 }
                 return parseLlmResponse(emotionResponse, expressionsList);
@@ -1140,23 +1212,32 @@ export async function getExpressionLabel(text, expressionsApi = extension_settin
                 return '';
             }
             default: {
-                toastr.error('Invalid API selected');
+                toastr.error(t`Invalid API selected`);
                 return '';
             }
         }
     } catch (error) {
-        toastr.error('Could not classify expression. Check the console or your backend for more information.');
+        toastr.error(t`Could not classify expression. Check the console or your backend for more information.`);
         console.error(error);
         return extension_settings.expressions.fallback_expression;
     }
 }
 
-function getLastCharacterMessage() {
+/**
+ * @param {Object} [options]
+ * @param {string} [options.characterName] Filters last message to the one of the target character
+ */
+function getLastCharacterMessage({ characterName = '' } = {}) {
     const context = getContext();
     const reversedChat = context.chat.slice().reverse();
+    const ignoreCharName = !characterName;
 
     for (let mes of reversedChat) {
         if (mes.is_user || mes.is_system || mes.extra?.type === system_message_types.NARRATOR) {
+            continue;
+        }
+
+        if (!ignoreCharName && mes.name !== characterName) {
             continue;
         }
 
@@ -1207,7 +1288,8 @@ async function validateImages(spriteFolderName, forceRedrawCached = false) {
  * @returns {ExpressionImage}
  */
 function getExpressionImageData(sprite) {
-    const fileName = sprite.path.split('/').pop().split('?')[0];
+    // The server encodes '#' and '?' in the path; the file name keeps them as they are on disk
+    const fileName = sprite.path.split('/').pop().split('?')[0].replace(/%23|%3F/g, decodeURIComponent);
     const fileNameWithoutExtension = fileName.replace(/\.[^/.]+$/, '');
     return {
         expression: sprite.label,
@@ -1464,6 +1546,30 @@ export async function getExpressionsList({ filterAvailable = false } = {}) {
 }
 
 /**
+ * Gets the last expression used in the chat by the active character.
+ * @param {Object} [options]
+ * @param {string} [options.characterName] Filters last expression to the one of the target character instead
+ * @returns {string}
+ */
+function getLastExpression({ characterName = '' } = {}) {
+    if (typeof characterName !== 'string') throw new Error('Character name must be a string');
+
+    if (!characterName) {
+        characterName = characters[this_chid]?.avatar || '';
+    }
+
+    const char = findChar({ name: characterName, quiet: true });
+
+    const currentLastMessage = getLastCharacterMessage({ characterName });
+    const finalCharacterName = currentLastMessage?.name ?? char?.name ?? characterName;
+
+    const spriteFolderName = getSpriteFolderName(currentLastMessage, finalCharacterName);
+    const sprite = lastExpression[spriteFolderName.split('/')[0]] ?? '';
+
+    return sprite;
+}
+
+/**
  * Selects a sprite from the given sprite folder for the given expression.
  *
  * If multiple sprites are allowed for the expression, it will randomly select one.
@@ -1537,6 +1643,7 @@ async function setExpression(spriteFolderName, expression, { force = false, over
                 .find(groupMember => groupMember && groupMember.name === memberName);
             if (groupMember) {
                 await setImage($(`.expression-holder[data-avatar="${groupMember.avatar}"] img`), spriteFile.imageSrc);
+                await emitExpressionUpdated(spriteFolderName, expression, spriteFile);
                 return;
             }
         }
@@ -1609,6 +1716,8 @@ async function setExpression(spriteFolderName, expression, { force = false, over
                     setDefaultEmojiForImage(img, expression);
                 }
             });
+
+            await emitExpressionUpdated(spriteFolderName, expression, spriteFile);
         }
 
         console.info('Expression set', { expression: spriteFile.expression, file: spriteFile.fileName });
@@ -1623,6 +1732,7 @@ async function setExpression(spriteFolderName, expression, { force = false, over
             setNoneForImage(img, expression);
         }
         console.debug('Expression unset - No sprite found', { expression: expression });
+        await emitExpressionUpdated(spriteFolderName, expression, null);
     }
 
     document.getElementById('expression-holder').style.display = '';
@@ -1634,8 +1744,10 @@ async function setExpression(spriteFolderName, expression, { force = false, over
  * @param {string} expression - The expression label to use for the default image
  */
 function setDefaultEmojiForImage(img, expression) {
-    if (extension_settings.expressions.custom?.includes(expression)) {
-        console.debug(`Can't set default emoji for a custom expression (${expression}). setting to ${DEFAULT_FALLBACK_EXPRESSION} instead.`);
+    // Classifiers can return a falsy, literal "null"/"undefined", or otherwise unknown label,
+    // and custom expressions have no default assets; only known labels have an image (#5863).
+    if (!DEFAULT_EXPRESSIONS.includes(expression)) {
+        console.debug(`Can't set default emoji for expression (${expression}). setting to ${DEFAULT_FALLBACK_EXPRESSION} instead.`);
         expression = DEFAULT_FALLBACK_EXPRESSION;
     }
 
@@ -1685,15 +1797,15 @@ async function onClickExpressionAddCustom() {
 
     // a-z, 0-9, dashes and underscores only
     if (!/^[a-z0-9-_]+$/.test(expressionName)) {
-        toastr.warning('Invalid custom expression name provided', 'Add Custom Expression');
+        toastr.warning(t`Invalid custom expression name provided`, 'Add Custom Expression');
         return;
     }
     if (DEFAULT_EXPRESSIONS.includes(expressionName) || DEFAULT_EXPRESSIONS.some(x => expressionName.startsWith(x))) {
-        toastr.warning('Expression name already exists', 'Add Custom Expression');
+        toastr.warning(t`Expression name already exists`, 'Add Custom Expression');
         return;
     }
     if (extension_settings.expressions.custom.includes(expressionName)) {
-        toastr.warning('Custom expression already exists', 'Add Custom Expression');
+        toastr.warning(t`Custom expression already exists`, 'Add Custom Expression');
         return;
     }
 
@@ -1815,7 +1927,7 @@ async function handleFileUpload(url, formData) {
         return data ?? {};
     } catch (error) {
         console.error('Error uploading image:', error);
-        toastr.error('Failed to upload image');
+        toastr.error(t`Failed to upload image`);
         return {};
     }
 }
@@ -2028,7 +2140,7 @@ async function onClickExpressionUploadPackButton() {
         formData.append('name', name);
         formData.append('avatar', file);
 
-        const uploadToast = toastr.info('Please wait...', 'Upload is processing', { timeOut: 0, extendedTimeOut: 0 });
+        const uploadToast = toastr.info(t`Please wait...`, 'Upload is processing', { timeOut: 0, extendedTimeOut: 0 });
         const { count } = await handleFileUpload('/api/sprites/upload-zip', formData);
         toastr.clear(uploadToast);
 
@@ -2075,7 +2187,7 @@ async function onClickExpressionDelete(event) {
             body: JSON.stringify({ name, label: expression, spriteName: fileName }),
         });
     } catch (error) {
-        toastr.error('Failed to delete image. Try again later.');
+        toastr.error(t`Failed to delete image. Try again later.`);
     }
 
     // Refresh sprites list
@@ -2351,15 +2463,15 @@ export async function init() {
                 typeList: [ARGUMENT_TYPE.STRING],
                 isRequired: false,
                 enumProvider: () => [
-                    new SlashCommandEnumValue('#none', 'Sets the fallback expression to no image'),
-                    new SlashCommandEnumValue('#emoji', 'Sets the fallback expression to emojis'),
+                    new SlashCommandEnumValue(OPTION_NO_FALLBACK, 'Sets the fallback expression to no image'),
+                    new SlashCommandEnumValue(OPTION_EMOJI_FALLBACK, 'Sets the fallback expression to emojis'),
                     ...localEnumProviders.expressions(),
                 ],
             }),
         ],
         helpString: `
             <div>
-                Gets the currently selected expression fallback for all characters.<br />
+                Gets the currently selected global fallback expression.<br />
                 If a valid expression label is sent, it will be set as the new fallback.
             </div>
             <div>
@@ -2410,23 +2522,8 @@ export async function init() {
     SlashCommandParser.addCommandObject(SlashCommand.fromProps({
         name: 'expression-last',
         aliases: ['lastsprite'],
-        /** @type {(args: object, name: string) => Promise<string>} */
-        callback: async (_, name) => {
-            if (typeof name !== 'string') throw new Error('name must be a string');
-            if (!name) {
-                if (selected_group) {
-                    toastr.error(t`In group chats, you must specify a character name.`, t`No character name specified`);
-                    return '';
-                }
-                name = characters[this_chid]?.avatar;
-            }
-
-            const char = findChar({ name: name });
-            if (!char) toastr.warning(t`Couldn't find character ${name}.`, t`Character not found`);
-
-            const sprite = lastExpression[char?.name ?? name] ?? '';
-            return sprite;
-        },
+        /** @type {(args: object, name: string) => string} */
+        callback: (_, name) => getLastExpression({ characterName: (name || '') }),
         returns: 'the last set expression for the named character.',
         unnamedArgumentList: [
             SlashCommandArgument.fromProps({
@@ -2440,23 +2537,14 @@ export async function init() {
     SlashCommandParser.addCommandObject(SlashCommand.fromProps({
         name: 'expression-list',
         aliases: ['expressions'],
-        /** @type {(args: {return: string, filter: string}) => Promise<string>} */
-        callback: async (args) => {
-            let returnType =
-                /** @type {import('../../slash-commands/SlashCommandReturnHelper.js').SlashCommandReturnType} */
-                (args.return);
-
-            const list = await getExpressionsList({ filterAvailable: !isFalseBoolean(args.filter) });
-
-            return await slashCommandReturnHelper.doReturn(returnType ?? 'pipe', list, { objectToStringFunc: list => list.join(', ') });
-        },
+        callback: getExpressionListSlashCommand,
         namedArgumentList: [
             SlashCommandNamedArgument.fromProps({
                 name: 'return',
                 description: 'The way how you want the return value to be provided',
                 typeList: [ARGUMENT_TYPE.STRING],
                 defaultValue: 'pipe',
-                enumList: slashCommandReturnHelper.enumList({ allowObject: true }),
+                enumList: slashCommandReturnHelper.enumList({ allowObject: true, allowPopup: true }),
                 forceEnum: true,
             }),
             SlashCommandNamedArgument.fromProps({
@@ -2465,6 +2553,21 @@ export async function init() {
                 typeList: [ARGUMENT_TYPE.BOOLEAN],
                 enumList: commonEnumProviders.boolean('trueFalse')(),
                 defaultValue: 'true',
+            }),
+            SlashCommandNamedArgument.fromProps({
+                name: 'custom',
+                description: t`Whether to include, filter out or return only custom expressions`,
+                typeList: [
+                    ARGUMENT_TYPE.STRING,
+                    ARGUMENT_TYPE.BOOLEAN,
+                ],
+                isRequired: false,
+                defaultValue: 'true',
+                enumList: [
+                    new SlashCommandEnumValue('true', '(default) Custom expressions will be included in the result'),
+                    new SlashCommandEnumValue('false', 'Custom expressions will not be included in the result'),
+                    new SlashCommandEnumValue('only', 'Only custom expressions will be included in the result'),
+                ],
             }),
         ],
         returns: 'The comma-separated list of available expressions, including custom expressions.',
@@ -2573,4 +2676,73 @@ export async function init() {
             </div>
         `,
     }));
+
+    if (power_user.experimental_macro_engine) {
+        macros.register('defaultExpression', {
+            handler: getCurrentFallbackExpression,
+            category: macros.category.MISC,
+            description: 'Returns the global fallback expression.',
+            returns: 'Expression label',
+            exampleUsage: '{{defaultExpression}}',
+        });
+
+        macros.register('lastExpression', {
+            handler: function ({ args: [name = '{{char}}'], resolve }) {
+                try {
+                    return getLastExpression({ characterName: resolve(name || '') });
+                } catch (error) {
+                    console.error(error);
+                    return '';
+                }
+            },
+            unnamedArgs: [{
+                name: 'name',
+                description: 'The name of the target character',
+                defaultValue: '{{char}}',
+                optional: true,
+                type: macros.valueType.STRING,
+            }],
+            delayArgResolution: true,
+            category: macros.category.MISC,
+            description: 'Returns the last expression used by the selected character. The currently active character is used if no character name is provided.',
+            returns: 'Expression label',
+            exampleUsage: [
+                '{{lastExpression}}',
+                '{{lastExpression::John}}',
+                '{{lastExpression::{{char}}}}',
+            ],
+        });
+
+        macros.register('availableExpressions', {
+            handler: function () {
+                return getCachedExpressions().join(', ');
+            },
+            category: macros.category.MISC,
+            description: 'Returns a list with all the available expressions provided by the Classifier API.',
+            returns: 'Expression label list',
+            exampleUsage: '{{availableExpressions}}',
+        });
+    } else {
+        MacrosParser.registerMacro('defaultExpression',
+            getCurrentFallbackExpression,
+            t`Returns the global fallback expression.`,
+        );
+
+        MacrosParser.registerMacro('lastExpression',
+            () => {
+                try {
+                    return getLastExpression();
+                } catch (error) {
+                    console.error(error);
+                    return '';
+                }
+            },
+            t`Returns the last expression used.`,
+        );
+
+        MacrosParser.registerMacro('availableExpressions',
+            () => getCachedExpressions().join(', '),
+            t`Returns a list with all the available expressions provided by the Classifier API.`,
+        );
+    }
 }
